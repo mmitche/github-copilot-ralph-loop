@@ -9,7 +9,7 @@ $ErrorActionPreference = "Stop"
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $scriptRoot
 
-$Model = "opus-4.6-fast"
+$Model = "gpt-5.3-codex"
 
 $ProgressFile = Join-Path $scriptRoot "ralph\state\progress.txt"
 $PrdFile = Join-Path $scriptRoot "ralph\prd.json"

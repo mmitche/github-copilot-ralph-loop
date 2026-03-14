@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "h969dxkJrTI=",
+  "success": true,
+  "projectFilePath": "C:\\r\\github-copilot-ralph-loop\\src\\CatUpdater\\CatUpdater.csproj",
+  "expectedPackageFiles": [
+    "Q:\\.tools\\.nuget\\packages\\system.commandline\\2.0.0\\system.commandline.2.0.0.nupkg.sha512",
+    "Q:\\.tools\\.nuget\\packages\\system.security.cryptography.pkcs\\10.0.0\\system.security.cryptography.pkcs.10.0.0.nupkg.sha512"
+  ],
+  "logs": []
+}
