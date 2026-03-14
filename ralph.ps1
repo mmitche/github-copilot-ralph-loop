@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [int]$MaxIterations = 10,
+    [int]$MaxIterations = 100,
     [int]$TimeoutSeconds = 600
 )
 
@@ -9,8 +9,7 @@ $ErrorActionPreference = "Stop"
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $scriptRoot
 
-$Model = "gpt-5-mini"
-# $Model = "gpt-5.1-codex-mini"
+$Model = "opus-4.6-fast"
 
 $ProgressFile = Join-Path $scriptRoot "ralph\state\progress.txt"
 $PrdFile = Join-Path $scriptRoot "ralph\prd.json"

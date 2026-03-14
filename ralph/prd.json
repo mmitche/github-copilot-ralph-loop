@@ -1,58 +1,138 @@
 {
-  "branchName": "ralph/hello-world-net10",
-  "taskDescription": "Initialize a .NET 10 HelloWorld solution with randomized multilingual greetings and unit tests",
+  "branchName": "ralph/cat-file-updater",
+  "taskDescription": "Create a C# .NET 10 tool that updates file entries in a Windows .cat (catalog) file without requiring the original files, makecat.exe, or the .cdf",
   "projectContext": {
     "framework": ".NET 10.0",
     "language": "C#",
     "buildCommand": "dotnet build",
-    "testCommand": "dotnet test"
+    "testCommand": "dotnet test",
+    "platform": "Windows-only"
   },
   "userStories": [
     {
       "id": "US-001",
-      "title": ".NET Initialization",
-      "description": "Create a new .NET 10 solution with a console application scaffolded in a standard repository layout to serve as a clean foundation for further development.",
+      "title": "Project Scaffolding",
+      "description": "Create a .NET 10 solution with a console application for the catalog updater tool and a test project.",
       "acceptanceCriteria": [
         "A .slnx file exists at the repository root",
-        "The console project is located at src/HelloWorld",
+        "The console project is located at src/CatUpdater",
+        "The test project is located at tests/CatUpdater.Tests",
         "Target framework is net10.0",
         "Nullable reference types are enabled",
         "Implicit usings are enabled",
-        "Warnings are treated as errors"
+        "Warnings are treated as errors",
+        "dotnet build succeeds with no errors or warnings",
+        "dotnet test discovers the test project (even if no tests yet)"
       ],
       "priority": 1,
       "passes": false,
-      "notes": "Use modern SDK-style project defaults. Ensure TreatWarningsAsErrors=true and Nullable=enable in the project file. Solution uses .slnx format."
+      "notes": "Use modern SDK-style project defaults. Console app should be the entry point for the CLI tool. Use .slnx solution format."
     },
     {
       "id": "US-002",
-      "title": "Hello World",
-      "description": "Implement greeting logic so that the application prints exactly one random greeting in different languages on each start.",
+      "title": "Test Fixture Generation",
+      "description": "Create test infrastructure that generates .cat files using makecat.exe for use in integration tests. Generate catalog files covering multiple file type scenarios: plain text files, PE (DLL/EXE) files, and files of varying sizes. Also create test scenarios where files are modified after catalog creation to verify the updater tool later.",
       "acceptanceCriteria": [
-        "Project is added to the existing solution",
-        "Running the application prints exactly one greeting",
-        "The output includes the greeting text",
-        "The output includes the corresponding language",
-        "The greeting is selected from a predefined list",
-        "The application can be executed using dotnet run"
+        "A helper class or PowerShell script exists that creates test .cat files using makecat.exe",
+        "Test fixtures include a catalog containing at least: a .txt file, a .dll or .exe PE file, and a binary data file",
+        "The generated .cat files are unsigned (no Authenticode signature on the .cat itself)",
+        "The fixture generation is reproducible and can be re-run to regenerate fixtures",
+        "Test infrastructure can verify a .cat file's validity against source files using Windows APIs (e.g., via signtool or CryptCATOpen/WinVerifyTrust P/Invoke)",
+        "A test exists that creates a catalog, modifies one of the source files (e.g., changes text content), and demonstrates the catalog entry is now invalid for that file",
+        "A test scenario exists where a PE file gets Authenticode-signed after catalog creation (demonstrating the catalog needs updating for that PE)"
       ],
       "priority": 2,
       "passes": false,
-      "notes": "Keep a fixed in-code list (e.g., array) of (Language, Greeting) pairs. Randomize selection per startup. Output format should be deterministic enough for tests (e.g., \"<Greeting> (<Language>)\")."
+      "notes": "Use makecat.exe with .cdf files to create catalogs. The .cdf format is INI-like: [CatalogHeader] section with Name, ResultDir, etc., and [CatalogFiles] section listing files. For PE files, create a small dummy DLL (e.g., via csc or a pre-built tiny DLL). For verifying catalog validity, consider using signtool verify /pa /c <catalog> <file> or P/Invoke to wintrust.dll WinVerifyTrust. Store generated fixtures in a temp directory during tests. Include a scenario where you use signtool sign to Authenticode-sign a DLL after the catalog is built, so the PE hash changes."
     },
     {
       "id": "US-003",
-      "title": "Tests",
-      "description": "Add unit tests for the greeting logic so that the selection behavior can be reliably verified.",
+      "title": "Cat File Parsing",
+      "description": "Implement parsing of .cat files to extract the PKCS#7/CMS structure and the Certificate Trust List (CTL) entries within, including file references and their associated hashes and attributes.",
       "acceptanceCriteria": [
-        "The test project is part of the existing solution",
-        "The test project references the HelloWorld project",
-        "Tests validate only predefined greetings can be returned",
-        "All tests pass successfully"
+        "Can read a .cat file and parse the PKCS#7 SignedData envelope",
+        "Can extract the CTL (Certificate Trust List) content from the SignedData",
+        "Can enumerate all catalog members/entries",
+        "For each entry, can extract the member reference tag (hex-encoded hash identifier)",
+        "For each entry, can extract the file hash value and hash algorithm OID",
+        "For each entry, can extract additional attributes such as the original filename",
+        "Parsed data is represented in a clean object model (e.g., CatalogFile, CatalogEntry classes)",
+        "Unit tests verify parsing against the test fixtures from US-002",
+        "All tests pass"
       ],
       "priority": 3,
       "passes": false,
-      "notes": "Place test project at tests/HelloWorld.Tests. Use xUnit (or NUnit/MSTest). Prefer testing a GreetingProvider/service that returns a greeting tuple rather than asserting console output."
+      "notes": "Use System.Security.Cryptography.Pkcs (SignedCms) for PKCS#7 parsing and System.Formats.Asn1 (AsnReader) for CTL/attribute parsing. The catalog content is ASN.1 DER encoded inside the CMS contentInfo. Key OIDs: szOID_CATALOG_LIST (1.3.6.1.4.1.311.12.1.1), szOID_CATALOG_LIST_MEMBER_V2 (1.3.6.1.4.1.311.12.1.3), SPC_INDIRECT_DATA_OBJID (1.3.6.1.4.1.311.2.1.4), SPC_PE_IMAGE_DATA_OBJID (1.3.6.1.4.1.311.2.1.15). The member reference tag is typically the hex-encoded SHA-1 hash of the file's Authenticode hash attribute. Attributes are encoded as ASN.1 SET OF Attribute sequences."
+    },
+    {
+      "id": "US-004",
+      "title": "Hash Computation for Replacement Files",
+      "description": "Implement hash computation for replacement files that matches the hash algorithm and method used in the catalog. This includes both flat-file hashing and Authenticode PE image hashing (SPC Indirect Data content).",
+      "acceptanceCriteria": [
+        "Can compute SHA-1 and SHA-256 flat file hashes matching catalog format",
+        "Can compute Authenticode PE image hashes that exclude the PE checksum, Certificate Table directory entry, and the Attribute Certificate Table data from the hash",
+        "Hash computation correctly detects whether a file is a PE and uses the appropriate hashing method",
+        "Hash output format matches what is stored in the catalog entries",
+        "Unit tests verify computed hashes match the original catalog hashes for unmodified test fixture files",
+        "All tests pass"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "For PE Authenticode hashing: (1) hash everything up to the PE checksum field, skip 4 bytes, (2) hash up to the Certificate Table directory entry, skip 8 bytes, (3) hash up to the start of the Attribute Certificate Table (or EOF if none), skip the certificate table. Use PEReader from System.Reflection.PortableExecutable to locate PE header offsets. For non-PE files, just hash the entire file contents. The catalog typically stores SHA-1 hashes but may use SHA-256. Match the algorithm OID found in the catalog entry."
+    },
+    {
+      "id": "US-005",
+      "title": "Cat File Entry Update and Write",
+      "description": "Implement the ability to locate a specific entry in the catalog by filename, replace its hash with a newly computed hash from a replacement file, and write the modified catalog back to a valid .cat file.",
+      "acceptanceCriteria": [
+        "Can locate a catalog entry by its original filename attribute",
+        "Can replace the hash value for a specific entry with a newly computed hash",
+        "The modified catalog is written back to a .cat file that is structurally valid PKCS#7",
+        "The updated entry correctly contains the new file's hash",
+        "Non-updated entries remain byte-for-byte identical",
+        "The member reference tag is updated to reflect the new hash if needed",
+        "Unit tests verify the round-trip: parse original → update entry → write → re-parse → verify new hash",
+        "All tests pass"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "Since the catalog is unsigned, we can freely modify the CTL content bytes and re-encode the PKCS#7 envelope. Strategy: parse the ASN.1, locate the entry by filename attribute, replace the hash bytes in the SPC_INDIRECT_DATA attribute, update the member reference tag (which is typically derived from the hash), and re-serialize. Use AsnWriter to reconstruct the modified ASN.1 structure. Be extremely careful to preserve all other attributes and structure exactly. Consider a byte-level patching approach as an alternative to full re-serialization if ASN.1 round-tripping introduces unwanted changes."
+    },
+    {
+      "id": "US-006",
+      "title": "CLI Interface",
+      "description": "Implement a command-line interface for the catalog updater tool that accepts the catalog path, entry name(s) to update, and the new file path(s).",
+      "acceptanceCriteria": [
+        "The tool accepts: CatUpdater --catalog <path.cat> --entry <filename> --file <new-file-path>",
+        "The tool supports updating multiple entries: CatUpdater --catalog <path.cat> --entry a.dll --file new_a.dll --entry b.txt --file new_b.txt",
+        "The tool writes the updated catalog to the same path (in-place update) or to --output <path> if specified",
+        "The tool prints informative output about what was updated (entry name, old hash, new hash)",
+        "Exit code 0 on success, non-zero on failure",
+        "Error messages are clear: entry not found, file not found, invalid catalog format, etc.",
+        "A --help flag displays usage information",
+        "Integration tests verify the CLI works end-to-end using test fixtures",
+        "All tests pass"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "Use System.CommandLine for argument parsing (add NuGet reference). Support the primary workflow: CatUpdater --catalog my.cat --entry c.dll --file new_c.dll. The --output flag defaults to overwriting the input catalog if not specified."
+    },
+    {
+      "id": "US-007",
+      "title": "End-to-End Integration Tests",
+      "description": "Comprehensive integration tests that exercise the full workflow: create a catalog with makecat, modify source files in various ways, run the updater tool via CLI, and verify the resulting catalog correctly reflects the updated files.",
+      "acceptanceCriteria": [
+        "Test: Update a text file's content in the catalog and verify the updated catalog hash matches the new file",
+        "Test: Authenticode-sign a PE (DLL) file after catalog creation, update the catalog entry, and verify the new PE hash is correct",
+        "Test: Update multiple files in a single catalog in one CLI invocation",
+        "Test: Verify that non-updated entries remain valid and unchanged after catalog modification",
+        "Test: Verify the tool reports a clear error for a non-existent entry name",
+        "Test: Verify round-trip integrity — the updated .cat can be parsed again and all entries are correct",
+        "All tests pass reliably on repeated runs"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": "Use the CLI interface for these tests (invoke as a process or via the Main method). For the Authenticode signing test, create a self-signed certificate with New-SelfSignedCertificate or makecert, then use signtool sign to sign the DLL. Verify catalog validity using the same verification infrastructure from US-002. These tests depend on Windows SDK tools being available — skip gracefully if not found."
     }
   ]
 }
